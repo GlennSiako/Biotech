@@ -1,0 +1,1257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Cell Therapy Circuit Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+/* Layout idea: EDA-bench. Fixed left rail of inputs and gate assignments; right column stacks
+   logic netlist -> DNA construct -> transfer functions -> truth table, all driven by one live sim. */
+:root{
+  --bg:#eceff1;
+  --panel:#ffffff;
+  --panel-2:#f5f8f9;
+  --ink:#111a1e;
+  --ink-2:#44555d;
+  --muted:#6d8089;
+  --line:#d2dcdf;
+  --line-2:#e5ecee;
+  --accent:#0a6a74;
+  --accent-soft:#d8ecee;
+  --hot:#ad5110;
+  --hot-soft:#f6e6d8;
+  --veto:#9b2b35;
+  --veto-soft:#f4dfe1;
+  --low:#9fb0b6;
+  --shadow:0 1px 2px rgba(17,26,30,.06), 0 8px 24px -16px rgba(17,26,30,.28);
+  --font-d:"IBM Plex Sans",ui-sans-serif,system-ui,sans-serif;
+  --font-m:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0d1417;
+    --panel:#151f23;
+    --panel-2:#1a262b;
+    --ink:#e7eff1;
+    --ink-2:#a7babf;
+    --muted:#7d9399;
+    --line:#27373d;
+    --line-2:#1e2c31;
+    --accent:#45bcc6;
+    --accent-soft:#0f3237;
+    --hot:#e8914a;
+    --hot-soft:#3a2415;
+    --veto:#e2727e;
+    --veto-soft:#3a1c20;
+    --low:#4a5e65;
+    --shadow:0 1px 2px rgba(0,0,0,.4), 0 10px 28px -18px rgba(0,0,0,.8);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0d1417;
+  --panel:#151f23;
+  --panel-2:#1a262b;
+  --ink:#e7eff1;
+  --ink-2:#a7babf;
+  --muted:#7d9399;
+  --line:#27373d;
+  --line-2:#1e2c31;
+  --accent:#45bcc6;
+  --accent-soft:#0f3237;
+  --hot:#e8914a;
+  --hot-soft:#3a2415;
+  --veto:#e2727e;
+  --veto-soft:#3a1c20;
+  --low:#4a5e65;
+  --shadow:0 1px 2px rgba(0,0,0,.4), 0 10px 28px -18px rgba(0,0,0,.8);
+  color-scheme: dark;
+}
+
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  background:var(--bg);
+  color:var(--ink);
+  font-family:var(--font-d);
+  font-size:14px;
+  line-height:1.5;
+  -webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:1380px;margin:0 auto;padding:28px 20px 72px}
+h1,h2,h3{text-wrap:balance;margin:0}
+.mono{font-family:var(--font-m)}
+.num{font-variant-numeric:tabular-nums}
+
+/* ---------- masthead ---------- */
+header.mast{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-end;justify-content:space-between;padding-bottom:18px;border-bottom:1px solid var(--line)}
+.mast .lede{max-width:66ch}
+.eyebrow{font-family:var(--font-m);font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--accent);font-weight:500}
+h1{font-size:30px;font-weight:600;letter-spacing:-.02em;margin:6px 0 8px}
+.mast p{margin:0;color:var(--ink-2);font-size:14.5px}
+.mast p a{color:var(--accent)}
+.buildstamp{font-family:var(--font-m);font-size:11.5px;color:var(--muted);text-align:right;line-height:1.7;white-space:nowrap}
+
+/* ---------- chassis tabs ---------- */
+.chassis-bar{display:flex;gap:10px;flex-wrap:wrap;margin:22px 0 18px}
+.chassis-tab{
+  flex:1 1 240px;min-width:0;text-align:left;cursor:pointer;
+  background:var(--panel);border:1px solid var(--line);border-radius:10px;
+  padding:13px 15px;color:var(--ink);font-family:inherit;font-size:14px;
+  display:flex;flex-direction:column;gap:3px;transition:border-color .15s,background .15s;
+}
+.chassis-tab:hover{border-color:var(--accent)}
+.chassis-tab[aria-selected="true"]{
+  border-color:var(--accent);background:var(--accent-soft);
+  box-shadow:inset 0 0 0 1px var(--accent);
+}
+.chassis-tab .ct-name{font-weight:600;font-size:15px;letter-spacing:-.01em}
+.chassis-tab .ct-sub{color:var(--ink-2);font-size:12.5px;line-height:1.4}
+.chassis-tab .ct-logic{font-family:var(--font-m);font-size:11.5px;color:var(--accent);font-weight:500}
+.chassis-tab:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* ---------- grid ---------- */
+.bench{display:grid;grid-template-columns:316px minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:980px){ .bench{grid-template-columns:minmax(0,1fr)} }
+.col{display:flex;flex-direction:column;gap:16px;min-width:0}
+
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);overflow:hidden}
+.panel-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:13px 16px 11px;border-bottom:1px solid var(--line-2)}
+.panel-h h2{font-size:13px;font-weight:600;letter-spacing:.01em}
+.panel-h .hint{font-family:var(--font-m);font-size:11px;color:var(--muted);text-align:right;line-height:1.4}
+.panel-b{padding:14px 16px 16px}
+.panel-b.tight{padding:8px 10px 12px}
+
+/* ---------- input toggles ---------- */
+.sensor{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:11px;align-items:start;padding:11px 0;border-bottom:1px solid var(--line-2)}
+.sensor:last-child{border-bottom:0;padding-bottom:2px}
+.sw{position:relative;width:34px;height:20px;flex:none;margin-top:2px}
+.sw input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer;width:100%;height:100%}
+.sw .track{position:absolute;inset:0;border-radius:999px;background:var(--low);transition:background .18s;pointer-events:none}
+.sw .knob{position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:#fff;transition:transform .18s;pointer-events:none;box-shadow:0 1px 2px rgba(0,0,0,.3)}
+.sw input:checked ~ .track{background:var(--accent)}
+.sw input:checked ~ .knob{transform:translateX(14px)}
+.sw[data-kind="veto"] input:checked ~ .track{background:var(--veto)}
+.sw input:focus-visible ~ .track{outline:2px solid var(--accent);outline-offset:2px}
+.s-name{font-weight:500;font-size:13.5px;letter-spacing:-.005em}
+.s-part{font-family:var(--font-m);font-size:11px;color:var(--accent);margin-top:1px;word-break:break-word}
+.s-note{font-size:11.5px;color:var(--muted);margin-top:3px;line-height:1.4}
+.s-rpu{font-family:var(--font-m);font-size:12px;color:var(--ink-2);text-align:right;white-space:nowrap;margin-top:2px}
+.pill{display:inline-block;font-family:var(--font-m);font-size:10px;letter-spacing:.06em;text-transform:uppercase;padding:1px 6px;border-radius:4px;border:1px solid var(--line);color:var(--muted);vertical-align:1px}
+.pill.veto{color:var(--veto);border-color:var(--veto);background:var(--veto-soft)}
+.pill.on{color:var(--accent);border-color:var(--accent);background:var(--accent-soft)}
+
+.rowbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+button.act{
+  cursor:pointer;font-family:var(--font-d);font-size:12.5px;font-weight:500;
+  background:var(--panel-2);color:var(--ink);border:1px solid var(--line);
+  border-radius:7px;padding:7px 11px;transition:border-color .15s,background .15s;
+}
+button.act:hover{border-color:var(--accent);background:var(--accent-soft)}
+button.act:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button.act.primary{background:var(--accent);border-color:var(--accent);color:var(--panel)}
+button.act.primary:hover{filter:brightness(1.08);background:var(--accent)}
+
+/* ---------- output tile ---------- */
+.outgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1px;background:var(--line-2)}
+@media (max-width:620px){ .outgrid{grid-template-columns:minmax(0,1fr)} }
+.outcell{background:var(--panel);padding:13px 15px}
+.outcell .lab{font-family:var(--font-m);font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.outcell .big{font-size:25px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums;margin-top:2px;line-height:1.15}
+.outcell .big small{font-size:12px;font-weight:500;color:var(--muted);letter-spacing:0}
+.outcell .sub{font-size:12px;color:var(--ink-2);margin-top:3px}
+.state-chip{display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:17px;letter-spacing:-.01em}
+.state-chip .dot{width:9px;height:9px;border-radius:50%;background:var(--low)}
+.state-chip.hi{color:var(--accent)} .state-chip.hi .dot{background:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.state-chip.lo{color:var(--muted)}
+.sevstripe{height:3px;background:var(--low);transition:background .2s}
+.sevstripe.hi{background:var(--accent)}
+
+/* ---------- svg canvases ---------- */
+.scroller{overflow-x:auto;overflow-y:hidden}
+svg{display:block;max-width:100%}
+svg.wide{min-width:680px}
+svg text{font-family:var(--font-m);fill:var(--ink)}
+.tracecv{width:100%;height:84px;display:block}
+
+/* ---------- tables ---------- */
+table{border-collapse:collapse;width:100%;font-size:12.5px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line-2);white-space:nowrap}
+th{font-family:var(--font-m);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:500;border-bottom:1px solid var(--line)}
+td.n{font-family:var(--font-m);font-variant-numeric:tabular-nums}
+tbody tr.cur{background:var(--accent-soft)}
+tbody tr.cur td{color:var(--ink);font-weight:500}
+td .gname{font-family:var(--font-m);font-weight:500;color:var(--accent)}
+.tt-io{font-family:var(--font-m);text-align:center;width:44px}
+th.tt-io{text-align:center}
+.bit{display:inline-block;width:17px;font-family:var(--font-m);font-weight:500}
+.bit.one{color:var(--accent)} .bit.zero{color:var(--low)}
+.bit.vone{color:var(--veto)}
+
+/* ---------- transfer curve cards ---------- */
+.tfgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:10px}
+.tfcard{border:1px solid var(--line-2);border-radius:9px;padding:9px 10px 6px;background:var(--panel-2)}
+.tfcard .tf-h{display:flex;justify-content:space-between;align-items:baseline;gap:6px;margin-bottom:3px}
+.tfcard .tf-n{font-family:var(--font-m);font-size:11.5px;font-weight:500;color:var(--accent)}
+.tfcard .tf-p{font-family:var(--font-m);font-size:10px;color:var(--muted);white-space:nowrap}
+.tfcard .tf-r{font-family:var(--font-m);font-size:10.5px;color:var(--ink-2);margin-top:1px}
+
+/* ---------- construct legend + payload ---------- */
+.legend{display:flex;flex-wrap:wrap;gap:12px;padding:10px 16px 14px;border-top:1px solid var(--line-2)}
+.legend .li{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--ink-2)}
+.legend svg{flex:none}
+.payload{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+.pcard{border:1px solid var(--line-2);border-left:3px solid var(--hot);border-radius:0 9px 9px 0;padding:10px 12px;background:var(--panel-2)}
+.pcard.off{border-left-color:var(--low);opacity:.62}
+.pcard .pc-t{font-weight:600;font-size:13px;letter-spacing:-.005em}
+.pcard .pc-m{font-family:var(--font-m);font-size:10.5px;color:var(--hot);margin:2px 0 4px}
+.pcard.off .pc-m{color:var(--muted)}
+.pcard .pc-d{font-size:12px;color:var(--ink-2);line-height:1.45}
+
+.proseblock{font-size:13px;color:var(--ink-2);line-height:1.6;max-width:72ch}
+.proseblock strong{color:var(--ink);font-weight:600}
+.proseblock code{font-family:var(--font-m);font-size:12px;background:var(--panel-2);border:1px solid var(--line-2);border-radius:4px;padding:.5px 4px}
+.proseblock ul{margin:8px 0 0;padding-left:18px}
+.proseblock li{margin-bottom:5px}
+.caveat{display:flex;gap:10px;align-items:flex-start;margin-top:20px;padding:13px 15px;border:1px solid var(--line);border-left:3px solid var(--hot);border-radius:0 10px 10px 0;background:var(--panel);font-size:12.5px;color:var(--ink-2);line-height:1.55;max-width:none}
+.caveat b{color:var(--ink)}
+footer.foot{margin-top:26px;padding-top:16px;border-top:1px solid var(--line);font-size:12px;color:var(--muted);display:flex;flex-wrap:wrap;gap:14px;justify-content:space-between}
+footer.foot .mono{font-size:11.5px}
+@media (prefers-reduced-motion: reduce){ *{transition:none !important} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="mast">
+  <div class="lede">
+    <div class="eyebrow">Programmable Medicines · Design Automation</div>
+    <h1>Cell Therapy Circuit Studio</h1>
+    <p>Genetic circuits for CAR-T, CAR-NK and CAR-macrophage therapies, synthesized the way
+    <span class="mono">Cello</span> does it: a Boolean specification minimized to NOR/NOT, assigned to a library of
+    characterized repressor gates, then simulated through their measured transfer functions.
+    This build ports that flow from <i>E.&nbsp;coli</i> to mammalian chassis with KRAB-fused synthetic
+    transcription factors. Toggle sensors on the left and the circuit solves live.</p>
+  </div>
+  <div class="buildstamp">
+    build&nbsp;0.1 · 2026-11-19<br />
+    3 chassis · 12 gates · 8-gate library<br />
+    units: RPU (rel. promoter units)
+  </div>
+</header>
+
+<div class="chassis-bar" role="tablist" aria-label="Cell chassis"></div>
+
+<div class="bench">
+  <!-- ======= LEFT RAIL ======= -->
+  <div class="col">
+    <section class="panel">
+      <div class="panel-h">
+        <h2>Sensor inputs</h2>
+        <div class="hint">live promoter<br />activity</div>
+      </div>
+      <div class="panel-b" id="sensors"></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-h">
+        <h2>Gate assignment</h2>
+        <div class="hint">repressor ·<br />Hill params</div>
+      </div>
+      <div class="panel-b tight scroller">
+        <table id="gatetable"><thead><tr>
+          <th>Gate</th><th>Repressor</th><th>K</th><th>n</th><th>Out</th>
+        </tr></thead><tbody></tbody></table>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-h"><h2>Chassis notes</h2></div>
+      <div class="panel-b"><div class="proseblock" id="chassisnotes"></div></div>
+    </section>
+  </div>
+
+  <!-- ======= RIGHT COLUMN ======= -->
+  <div class="col">
+    <section class="panel">
+      <div class="sevstripe" id="sevstripe"></div>
+      <div class="outgrid" id="outgrid"></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-h">
+        <h2>Logic netlist</h2>
+        <div class="hint" id="netlisthint"></div>
+      </div>
+      <div class="panel-b tight scroller"><div id="netlist"></div></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-h">
+        <h2>Output dynamics</h2>
+        <div class="hint">output promoter, last 12&nbsp;s of relaxation</div>
+      </div>
+      <div class="panel-b"><canvas class="tracecv" id="trace" aria-label="Output level over time"></canvas></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-h">
+        <h2>DNA construct</h2>
+        <div class="hint" id="constructhint">SBOL Visual · lit rows are transcribing</div>
+      </div>
+      <div class="panel-b tight scroller"><div id="construct"></div></div>
+      <div class="legend" id="legend"></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-h">
+        <h2>Gate transfer functions</h2>
+        <div class="hint">dot = current operating point</div>
+      </div>
+      <div class="panel-b"><div class="tfgrid" id="tfgrid"></div></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-h">
+        <h2>Truth table</h2>
+        <div class="hint" id="tthint"></div>
+      </div>
+      <div class="panel-b tight scroller">
+        <table id="truthtable"><thead></thead><tbody></tbody></table>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-h">
+        <h2>Therapeutic output</h2>
+        <div class="hint">what the cell does in the current state</div>
+      </div>
+      <div class="panel-b"><div class="payload" id="payload"></div></div>
+    </section>
+  </div>
+</div>
+
+<div class="caveat">
+  <div><b>Read these numbers as design targets, not measurements.</b>
+  The gate library's Hill parameters are plausible values for KRAB-fused synthetic TFs in a
+  lentivirally delivered mammalian context; they have not been measured in primary T, NK or
+  monocyte-derived cells. What <i>is</i> verified here is the topology: each circuit was solved
+  numerically through these response functions and matches its Boolean specification on every
+  input combination, with the worst-case ON/OFF separation at 21-fold (CAR-NK, 5.50 vs 0.26 RPU).
+  The CAR-M latch holds its state from both initial conditions and resets only on rapalog. Before any of this is worth a wet-lab run, each gate
+  needs a per-chassis dose-response in the real cell type, because KRAB silencing strength,
+  copy number and chromatin position will move K and n substantially.</div>
+</div>
+
+<footer class="foot">
+  <div>Lineage: Voigt lab logic synthesis and gate assignment (Cello, <i>Science</i> 2016; Cello&nbsp;2.0, 2022),
+  extended to mammalian therapeutic chassis with synNotch-class sensing and KRAB-repressor gates.</div>
+  <div class="mono">in-silico only · no wet-lab data</div>
+</footer>
+</div>
+
+<script>
+"use strict";
+
+/* ============================================================
+   GATE LIBRARY
+   Repressing Hill response:  y = ymin + (ymax-ymin)/(1+(x/K)^n)
+   x = summed activity of the gate's input promoters (tandem), in RPU.
+   Bacterial names (PhlF, BM3R1, SrpR, AmeR) are the Cello repressors
+   carried over as KRAB fusions; ZF* are synthetic zinc-finger TFs.
+   ============================================================ */
+const LIB = {
+  ZF10 : {rep:"ZF10-KRAB",  prom:"pZF10x3",  ymin:0.05, ymax:6.4, K:0.42, n:2.6},
+  ZF21 : {rep:"ZF21-KRAB",  prom:"pZF21x3",  ymin:0.03, ymax:8.1, K:0.65, n:2.9},
+  ZF43 : {rep:"ZF43-KRAB",  prom:"pZF43x3",  ymin:0.07, ymax:5.2, K:0.31, n:2.2},
+  TetR : {rep:"TetR-KRAB",  prom:"pTetO2",   ymin:0.04, ymax:9.7, K:0.88, n:3.1},
+  PhlF : {rep:"PhlF-KRAB",  prom:"pPhlF",    ymin:0.06, ymax:7.3, K:1.10, n:2.4},
+  BM3R1: {rep:"BM3R1-KRAB", prom:"pBM3R1",   ymin:0.09, ymax:4.6, K:0.54, n:1.9},
+  SrpR : {rep:"SrpR-KRAB",  prom:"pSrpR",    ymin:0.05, ymax:6.9, K:0.72, n:2.7},
+  AmeR : {rep:"AmeR-KRAB",  prom:"pAmeR",    ymin:0.08, ymax:5.8, K:0.95, n:2.1}
+};
+const hill = (x, p) => p.ymin + (p.ymax - p.ymin) / (1 + Math.pow(Math.max(x,1e-9)/p.K, p.n));
+const THRESH = 1.0; // RPU dividing LOW from HIGH
+
+/* ============================================================
+   CHASSIS DEFINITIONS
+   ============================================================ */
+const CHASSIS = {
+
+/* ---------------------------------------------------------- CAR-T */
+T: {
+  name: "CAR-T",
+  sub: "Autologous αβ T cell, lentiviral",
+  logic: "HER2 ∧ hypoxia ∧ ¬CD19",
+  spec: "out = A · B · ¬C",
+  indication: "HER2-amplified solid tumor (gastric, breast)",
+  notes: `<strong>The problem this topology solves:</strong> HER2 is expressed on healthy
+    cardiac and epithelial tissue, and an unconditional HER2 CAR killed a patient in the
+    2010 trial. So HER2 alone must not be sufficient to arm the cell.
+    <ul>
+      <li><strong>A · B</strong> requires HER2 contact <em>and</em> a hypoxic microenvironment
+      (&lt;1% O₂ via 5×HRE), a condition met inside solid tumor and essentially never in
+      normal perfused tissue.</li>
+      <li><strong>¬C</strong> is a veto: contact with CD19⁺ B cells silences the CAR, protecting
+      the lymphoid compartment the T cell has to traffic through.</li>
+      <li>IL-12 sits behind a separate NFAT promoter, so the payload is released only where
+      the CAR actually engages — not everywhere the circuit permits it.</li>
+    </ul>
+    <strong>Synthesis:</strong> 3 inputs → 5 NOR/NOT gates after minimization. Depth 4,
+    so expect roughly 18–30 h to settle in primary cells.`,
+  inputs: [
+    {id:"A", name:"HER2 contact",  part:"anti-HER2 synNotch → Gal4-VP64",
+     prom:"pUASx5", on:8.0, off:0.03, kind:"act",
+     note:"LaG17 ectodomain, Notch1 core, released Gal4-VP64"},
+    {id:"B", name:"Hypoxia", part:"HIF-1α → p5xHRE-CMVmin",
+     prom:"p5xHRE", on:5.5, off:0.08, kind:"act",
+     note:"Endogenous sensing; ON below ~1% O₂"},
+    {id:"C", name:"CD19 contact", part:"anti-CD19 synNotch → ZFHD1-VP64",
+     prom:"pZFHD1x6", on:7.2, off:0.04, kind:"veto",
+     note:"FMC63 ectodomain. Safety veto on healthy B cells"}
+  ],
+  gates: [
+    {id:"g1", lib:"ZF10",  op:"NOT", in:["A"],       col:1, row:0.0},
+    {id:"g2", lib:"ZF21",  op:"NOT", in:["B"],       col:1, row:1.0},
+    {id:"g3", lib:"PhlF",  op:"NOR", in:["g1","g2"], col:2, row:0.5, tag:"= A ∧ B"},
+    {id:"g4", lib:"BM3R1", op:"NOT", in:["g3"],      col:3, row:0.5},
+    {id:"g5", lib:"SrpR",  op:"NOR", in:["g4","C"],  col:4, row:1.7, tag:"output"}
+  ],
+  inPos: {A:[0,0.0], B:[0,1.0], C:[0,3.0]},
+  outPos: [5,1.7],
+  outGate: "g5",
+  outLabel: "anti-HER2 CAR",
+  eval: (a,b,c) => (a && b && !c),
+  tus: [
+    {label:"Sensor A", driver:"A", driverIsSensor:true, parts:[
+      {t:"prom",l:"pEF1α"},{t:"cds",l:"LaG17–Notch1core–Gal4VP64"},{t:"term",l:"bGH"}]},
+    {label:"Sensor C", driver:"C", driverIsSensor:true, parts:[
+      {t:"prom",l:"pEF1α"},{t:"cds",l:"FMC63–Notch1core–ZFHD1VP64"},{t:"term",l:"SV40"}]},
+    {label:"g1 ZF10", driver:"A", parts:[
+      {t:"prom",l:"pUASx5",op:5},{t:"cds",l:"ZF10-KRAB"},{t:"term",l:"pA"}]},
+    {label:"g2 ZF21", driver:"B", parts:[
+      {t:"prom",l:"p5xHRE",op:5},{t:"cds",l:"ZF21-KRAB"},{t:"term",l:"pA"}]},
+    {label:"g3 PhlF", driver:"g1+g2", parts:[
+      {t:"ins",l:""},{t:"prom",l:"pZF10x3",op:3},{t:"prom",l:"pZF21x3",op:3},
+      {t:"cds",l:"PhlF-KRAB"},{t:"term",l:"pA"}]},
+    {label:"g4 BM3R1", driver:"g3", parts:[
+      {t:"prom",l:"pPhlF",op:2},{t:"cds",l:"BM3R1-KRAB"},{t:"term",l:"pA"}]},
+    {label:"g5 SrpR", driver:"g4+C", parts:[
+      {t:"ins",l:""},{t:"prom",l:"pBM3R1x3",op:3},{t:"prom",l:"pZFHD1x6",op:6},
+      {t:"cds",l:"SrpR-KRAB"},{t:"term",l:"pA"}]},
+    {label:"Output", driver:"g5", hot:true, parts:[
+      {t:"prom",l:"pSrpR",op:2},{t:"cds",l:"anti-HER2 CAR (CD8αh–CD28TM–4-1BB–CD3ζ)"},
+      {t:"link",l:"T2A"},{t:"cds",l:"EGFRt"},{t:"term",l:"pA"}]},
+    {label:"Payload", driver:"g5", hot:true, gated:"CAR engagement", parts:[
+      {t:"prom",l:"p6xNFAT",op:6},{t:"cds",l:"scIL-12 (p40–p35)"},{t:"term",l:"pA"}]}
+  ],
+  payload: [
+    {t:"Cytolysis", m:"4-1BB–CD3ζ", d:"Granzyme B / perforin release on HER2⁺ contact, with 4-1BB costimulation for persistence over CD28's faster exhaustion."},
+    {t:"IL-12 release", m:"p6xNFAT → scIL-12", d:"Only at engaged synapses. Recruits and repolarizes host myeloid cells; systemically this payload is toxic, which is the reason for the NFAT gate."},
+    {t:"EGFRt tag", m:"T2A–EGFRt", d:"Tracking by flow and a cetuximab-mediated kill switch if the circuit misbehaves in vivo."}
+  ]
+},
+
+/* --------------------------------------------------------- CAR-NK */
+NK: {
+  name: "CAR-NK",
+  sub: "Allogeneic NK, cord-blood derived",
+  logic: "(MICA ∨ B7-H6) ∧ ¬TGF-β",
+  spec: "out = (A + B) · ¬C",
+  indication: "Stress-ligand⁺ heme and solid malignancy",
+  notes: `<strong>Why OR, not AND:</strong> tumors shed and downregulate single stress ligands
+    under NK pressure. Accepting either MICA/B or B7-H6 keeps the cell armed through
+    that escape, which matters more for NK than for T cells because allogeneic NK
+    persistence is measured in weeks, not years.
+    <ul>
+      <li><strong>¬TGF-β</strong> is the important term. TGF-β is the dominant NK-suppressive
+      signal in the microenvironment; here the SMAD2/3 response is rerouted from
+      suppressing the cell to gating the circuit, so the cell reads TGF-β as information
+      rather than being disabled by it.</li>
+      <li>Membrane-bound IL-15/IL-15Rα rides the same output promoter, so persistence
+      support is co-expressed with the CAR instead of being delivered systemically.</li>
+      <li>No GvHD risk means this can be an off-the-shelf product, which is why the
+      construct carries no TCR-knockout cargo.</li>
+    </ul>
+    <strong>Synthesis:</strong> 3 inputs collapse to <em>2</em> gates. ¬(A+B) is the shared
+    intermediate, so OR and the AND-NOT reuse one node. Depth 2 — the fastest of the three.`,
+  inputs: [
+    {id:"A", name:"MICA/B", part:"anti-MICA synNotch → Gal4-VP64",
+     prom:"pUASx5", on:8.0, off:0.03, kind:"act",
+     note:"NKG2D stress ligand, induced by DNA damage"},
+    {id:"B", name:"B7-H6", part:"anti-B7H6 synNotch → ZFHD1-VP64",
+     prom:"pZFHD1x6", on:7.2, off:0.04, kind:"act",
+     note:"NKp30 ligand, tumor-restricted in adults"},
+    {id:"C", name:"TGF-β", part:"SMAD2/3 → p4xSBE",
+     prom:"p4xSBE", on:4.8, off:0.10, kind:"veto",
+     note:"ON above ~2 ng/mL. Suppressive-niche detector"}
+  ],
+  gates: [
+    {id:"g1", lib:"PhlF", op:"NOR", in:["A","B"],  col:1, row:0.5, tag:"= ¬(A+B)"},
+    {id:"g2", lib:"AmeR", op:"NOR", in:["g1","C"], col:2, row:1.5, tag:"output"}
+  ],
+  inPos: {A:[0,0.0], B:[0,1.0], C:[0,2.5]},
+  outPos: [3,1.5],
+  outGate: "g2",
+  outLabel: "NKG2D-CAR + mbIL-15",
+  eval: (a,b,c) => ((a || b) && !c),
+  tus: [
+    {label:"Sensor A", driver:"A", driverIsSensor:true, parts:[
+      {t:"prom",l:"pEF1α"},{t:"cds",l:"anti-MICA–Notch1core–Gal4VP64"},{t:"term",l:"bGH"}]},
+    {label:"Sensor B", driver:"B", driverIsSensor:true, parts:[
+      {t:"prom",l:"pEF1α"},{t:"cds",l:"anti-B7H6–Notch1core–ZFHD1VP64"},{t:"term",l:"SV40"}]},
+    {label:"g1 PhlF", driver:"A+B", parts:[
+      {t:"ins",l:""},{t:"prom",l:"pUASx5",op:5},{t:"prom",l:"pZFHD1x6",op:6},
+      {t:"cds",l:"PhlF-KRAB"},{t:"term",l:"pA"}]},
+    {label:"g2 AmeR", driver:"g1+C", parts:[
+      {t:"ins",l:""},{t:"prom",l:"pPhlF",op:2},{t:"prom",l:"p4xSBE",op:4},
+      {t:"cds",l:"AmeR-KRAB"},{t:"term",l:"pA"}]},
+    {label:"Output", driver:"g2", hot:true, parts:[
+      {t:"prom",l:"pAmeR",op:2},{t:"cds",l:"NKG2D–DAP10–2B4–CD3ζ CAR"},
+      {t:"link",l:"T2A"},{t:"cds",l:"IL-15/IL-15Rα (mb)"},{t:"term",l:"pA"}]},
+    {label:"Timer", driver:"g2", hot:true, gated:"rapalog-dependent", parts:[
+      {t:"prom",l:"pAmeR",op:2},{t:"cds",l:"FKBP-DD–IL-15"},{t:"term",l:"pA"}]}
+  ],
+  payload: [
+    {t:"ADCC + direct lysis", m:"NKG2D–DAP10–2B4–CD3ζ", d:"Third-generation NK signaling module; 2B4 (CD244) outperforms 4-1BB in NK and drives serial killing."},
+    {t:"Autocrine IL-15", m:"T2A–mbIL-15/IL-15Rα", d:"Membrane-tethered, so support stays cell-autonomous. Raises persistence from days toward weeks without systemic cytokine."},
+    {t:"Rapalog timer", m:"FKBP destabilizing domain", d:"IL-15 degrades unless rapalog is dosed, giving the clinician a dial on persistence and a way to withdraw support."}
+  ]
+},
+
+/* ---------------------------------------------------------- CAR-M */
+M: {
+  name: "CAR-M",
+  sub: "Monocyte-derived macrophage, Ad5f35",
+  logic: "latch: set by hypoxia ∧ lactate",
+  spec: "Q = ¬(R + ¬Q); set on A·B",
+  indication: "Immunosuppressed TME, stromal-rich tumor",
+  notes: `<strong>This one has memory, and that is the point.</strong> Macrophages re-polarize.
+    An M1 program driven combinationally would relax back to M2 the moment hypoxia
+    fluctuates, which in a real tumor is minute-to-minute. So the output here is a
+    cross-repressing NOR latch — the Gardner–Collins toggle, built from gate-library parts.
+    <ul>
+      <li><strong>Set:</strong> hypoxia <em>and</em> lactate together, read as a two-metabolite
+      signature of glycolytic tumor. Lactate sensing uses bacterial LldR ported as a KRAB
+      fusion, part-mined the same way Cello's library was.</li>
+      <li><strong>Hold:</strong> once set, Q stays high with no input. Verified bistable from
+      both initial conditions — turn hypoxia and lactate back off and watch it hold.</li>
+      <li><strong>Reset:</strong> rapalog-induced ZFHD1-FRB/FKBP-p65 dimerizer drives R.
+      The clinician can switch the M1 program off pharmacologically; nothing else can.</li>
+    </ul>
+    <strong>Synthesis:</strong> sequential, not combinational, so the truth table below reports
+    the state reached <em>from reset</em>. The held state is history-dependent by design.`,
+  inputs: [
+    {id:"A", name:"Hypoxia", part:"HIF-1α → p5xHRE-CMVmin",
+     prom:"p5xHRE", on:5.5, off:0.08, kind:"act",
+     note:"ON below ~1% O₂"},
+    {id:"B", name:"Lactate", part:"LldR-KRAB → pLldO",
+     prom:"pLldO", on:6.1, off:0.12, kind:"act",
+     note:"Bacterial LldR, de-repressed by L-lactate. ON above ~10 mM"},
+    {id:"R", name:"Rapalog reset", part:"ZFHD1-FRB / FKBP-p65 → pZFHD1x6",
+     prom:"pZFHD1x6", on:7.2, off:0.04, kind:"veto",
+     note:"Clinician-dosed. Latches the M1 program back off"}
+  ],
+  gates: [
+    {id:"g1", lib:"ZF10",  op:"NOT", in:["A"],        col:1, row:0.0},
+    {id:"g2", lib:"ZF21",  op:"NOT", in:["B"],        col:1, row:1.0},
+    {id:"g3", lib:"PhlF",  op:"NOR", in:["g1","g2"],  col:2, row:0.5, tag:"SET = A ∧ B"},
+    {id:"g4", lib:"SrpR",  op:"NOR", in:["g3","g5"],  col:3, row:1.6, tag:"Q̄"},
+    {id:"g5", lib:"BM3R1", op:"NOR", in:["R","g4"],   col:4, row:2.7, tag:"Q · output"}
+  ],
+  inPos: {A:[0,0.0], B:[0,1.0], R:[0,3.4]},
+  outPos: [5,2.7],
+  outGate: "g5",
+  outLabel: "M1 program",
+  latch: true,
+  eval: (a,b,r) => (a && b && !r),
+  tus: [
+    {label:"Sensor B", driver:"B", driverIsSensor:true, parts:[
+      {t:"prom",l:"pEF1α"},{t:"cds",l:"LldR-KRAB"},{t:"term",l:"bGH"}]},
+    {label:"g1 ZF10", driver:"A", parts:[
+      {t:"prom",l:"p5xHRE",op:5},{t:"cds",l:"ZF10-KRAB"},{t:"term",l:"pA"}]},
+    {label:"g2 ZF21", driver:"B", parts:[
+      {t:"prom",l:"pLldO",op:2},{t:"cds",l:"ZF21-KRAB"},{t:"term",l:"pA"}]},
+    {label:"g3 PhlF", driver:"g1+g2", parts:[
+      {t:"ins",l:""},{t:"prom",l:"pZF10x3",op:3},{t:"prom",l:"pZF21x3",op:3},
+      {t:"cds",l:"PhlF-KRAB"},{t:"term",l:"pA"}]},
+    {label:"g4 SrpR (Q̄)", driver:"g3+g5", parts:[
+      {t:"ins",l:""},{t:"prom",l:"pPhlF",op:2},{t:"prom",l:"pBM3R1x3",op:3},
+      {t:"cds",l:"SrpR-KRAB"},{t:"term",l:"pA"}]},
+    {label:"g5 BM3R1 (Q)", driver:"R+g4", parts:[
+      {t:"ins",l:""},{t:"prom",l:"pZFHD1x6",op:6},{t:"prom",l:"pSrpR",op:2},
+      {t:"cds",l:"BM3R1-KRAB"},{t:"term",l:"pA"}]},
+    {label:"Phagocytic CAR", driver:"const", parts:[
+      {t:"prom",l:"pEF1α"},{t:"cds",l:"anti-HER2–CD8αh–FcγRI–CD3ζ"},{t:"term",l:"pA"}]},
+    {label:"M1 program", driver:"g5", hot:true, parts:[
+      {t:"prom",l:"pBM3R1",op:2},{t:"cds",l:"IRF5"},
+      {t:"link",l:"T2A"},{t:"cds",l:"scIL-12"},{t:"term",l:"pA"}]}
+  ],
+  payload: [
+    {t:"Phagocytosis", m:"FcγRI–CD3ζ CAR-P", d:"Constitutive, not gated. Antigen-directed engulfment is the baseline function and does not need the latch."},
+    {t:"M1 repolarization", m:"pBM3R1 → IRF5", d:"IRF5 is the M1 master regulator. Latched expression commits the cell to an inflammatory state that survives hypoxic fluctuation."},
+    {t:"TME remodeling", m:"T2A–scIL-12", d:"Recruits and licenses endogenous T and NK cells. Macrophages cross-present, so this converts a CAR-M into an antigen-spreading vaccine in situ."}
+  ]
+}
+};
+
+/* ============================================================
+   SIMULATION — relaxation to steady state, history preserved
+   ============================================================ */
+const ALPHA = 0.30;
+let current = "T";
+let state = {};        // node id -> RPU
+let inputsOn = {};     // input id -> bool
+let traceBuf = [];
+const TRACE_N = 180;
+
+function freshState(ch, on){
+  const s = {};
+  ch.inputs.forEach(i => { s[i.id] = on[i.id] ? i.on : i.off; });
+  // Latch chassis start from the reset state: Q low, Q-bar high.
+  ch.gates.forEach(g => { s[g.id] = LIB[g.lib].ymin; });
+  if (ch.latch) { s["g4"] = LIB.SrpR.ymax; s["g5"] = LIB.BM3R1.ymin; }
+  return s;
+}
+function gateInput(ch, s, g){
+  return g.in.reduce((acc,id) => acc + (s[id] ?? 0), 0);
+}
+function step(ch, s, on){
+  ch.inputs.forEach(i => {
+    const t = on[i.id] ? i.on : i.off;
+    s[i.id] += ALPHA * (t - s[i.id]);
+  });
+  const next = {};
+  ch.gates.forEach(g => { next[g.id] = hill(gateInput(ch,s,g), LIB[g.lib]); });
+  ch.gates.forEach(g => { s[g.id] += ALPHA * (next[g.id] - s[g.id]); });
+}
+function settle(ch, s, on, iters){
+  for (let i=0;i<iters;i++) step(ch,s,on);
+  return s;
+}
+function solveFromReset(ch, on, iters){
+  return settle(ch, freshState(ch,on), on, iters || 500);
+}
+const outLevel = () => state[CHASSIS[current].outGate] ?? 0;
+const isHigh = v => v >= THRESH;
+
+/* ============================================================
+   SVG HELPERS
+   ============================================================ */
+const NS = "http://www.w3.org/2000/svg";
+function el(tag, attrs, parent){
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function txt(parent, x, y, s, attrs){
+  const t = el("text", Object.assign({x, y}, attrs||{}), parent);
+  t.textContent = s;
+  return t;
+}
+/* Theme tokens are read once per frame, not once per glyph. */
+let PAL = {};
+const PAL_KEYS = ["--ink","--ink-2","--muted","--line","--line-2","--accent",
+  "--accent-soft","--hot","--hot-soft","--veto","--veto-soft","--low","--panel","--panel-2"];
+function refreshPalette(){
+  const cs = getComputedStyle(document.documentElement);
+  PAL_KEYS.forEach(k => { PAL[k] = cs.getPropertyValue(k).trim(); });
+}
+const cssv = n => PAL[n] || "#888";
+
+/* One reusable text-measuring context for construct layout. */
+const MEASURE = (() => {
+  const c = document.createElement("canvas").getContext("2d");
+  c.font = "500 10px 'IBM Plex Mono', monospace";
+  return {measure: s => c.measureText(s).width};
+})();
+function lvlColor(v, veto){
+  if (veto && isHigh(v)) return cssv("--veto");
+  return isHigh(v) ? cssv("--accent") : cssv("--low");
+}
+
+/* ============================================================
+   LOGIC NETLIST DIAGRAM
+   ============================================================ */
+const COLW = 152, ROWH = 72, PADX = 58, PADY = 26;  /* PADX >= GW/2 so col-0 nodes aren't clipped */
+function nodeXY(col,row){ return [PADX + col*COLW, PADY + row*ROWH]; }
+
+function drawNetlist(){
+  const ch = CHASSIS[current];
+  const host = document.getElementById("netlist");
+  host.innerHTML = "";
+  const maxCol = ch.outPos[0];
+  const maxRow = Math.max(
+    ...ch.gates.map(g=>g.row),
+    ...Object.values(ch.inPos).map(p=>p[1]),
+    ch.outPos[1]
+  );
+  const W = PADX*2 + maxCol*COLW + 120;
+  const H = PADY*2 + maxRow*ROWH + 54;
+  const svg = el("svg", {viewBox:`0 0 ${W} ${H}`, width:W, height:H, class:"wide"}, host);
+  svg.style.minWidth = Math.min(W, 980) + "px";
+  const wires = el("g", {}, svg);
+  const nodes = el("g", {}, svg);
+
+  const pos = {};
+  ch.inputs.forEach(i => { pos[i.id] = nodeXY(ch.inPos[i.id][0], ch.inPos[i.id][1]); });
+  ch.gates.forEach(g => { pos[g.id] = nodeXY(g.col, g.row); });
+  const outP = nodeXY(ch.outPos[0], ch.outPos[1]);
+
+  const GW = 96, GH = 34;
+  const outAnchor = id => { const p = pos[id]; return [p[0]+GW/2, p[1]]; };
+  const inAnchor  = id => { const p = pos[id]; return [p[0]-GW/2, p[1]]; };
+
+  /* ---- wires ---- */
+  ch.gates.forEach(g => {
+    g.in.forEach((src, k) => {
+      const a = outAnchor(src), b = inAnchor(g.id);
+      const srcIn = ch.inputs.find(i=>i.id===src);
+      const v = state[src] ?? 0;
+      const col = lvlColor(v, srcIn && srcIn.kind==="veto");
+      const yOff = g.in.length>1 ? (k===0 ? -8 : 8) : 0;
+      const by = b[1] + yOff;
+      let d;
+      if (a[0] <= b[0] - 8){
+        const mx = (a[0]+b[0])/2;
+        d = `M${a[0]},${a[1]} C${mx},${a[1]} ${mx},${by} ${b[0]},${by}`;
+      } else {
+        // feedback edge: route below the block
+        const dip = Math.max(a[1], by) + 40;
+        d = `M${a[0]},${a[1]} C${a[0]+34},${a[1]} ${a[0]+34},${dip} ${(a[0]+b[0])/2},${dip}`
+          + ` C${b[0]-44},${dip} ${b[0]-44},${by} ${b[0]},${by}`;
+      }
+      el("path", {d, fill:"none", stroke:col, "stroke-width": isHigh(v)?2.4:1.4,
+                  "stroke-linecap":"round", opacity: isHigh(v)?1:.75}, wires);
+      el("circle", {cx:b[0], cy:by, r:2.6, fill:col}, wires);
+    });
+  });
+  // output wire
+  {
+    const a = outAnchor(ch.outGate);
+    const v = outLevel();
+    const col = lvlColor(v);
+    el("path", {d:`M${a[0]},${a[1]} L${outP[0]-6},${outP[1]}`, fill:"none",
+                stroke:col, "stroke-width": isHigh(v)?2.4:1.4}, wires);
+  }
+
+  /* ---- input nodes ---- */
+  ch.inputs.forEach(i => {
+    const p = pos[i.id];
+    const v = state[i.id] ?? 0;
+    const veto = i.kind === "veto";
+    const col = lvlColor(v, veto);
+    const g = el("g", {}, nodes);
+    el("rect", {x:p[0]-GW/2, y:p[1]-GH/2, width:GW, height:GH, rx:17,
+      fill: isHigh(v) ? (veto?cssv("--veto-soft"):cssv("--accent-soft")) : cssv("--panel-2"),
+      stroke:col, "stroke-width":1.5}, g);
+    txt(g, p[0], p[1]-1, i.id + " · " + i.name.slice(0,11),
+      {"font-size":10.5, "text-anchor":"middle", fill:cssv("--ink")});
+    txt(g, p[0], p[1]+11, (state[i.id]??0).toFixed(2) + " RPU",
+      {"font-size":9, "text-anchor":"middle", fill:cssv("--muted")});
+  });
+
+  /* ---- gate nodes ---- */
+  ch.gates.forEach(gt => {
+    const p = pos[gt.id];
+    const v = state[gt.id] ?? 0;
+    const col = lvlColor(v);
+    const g = el("g", {}, nodes);
+    el("rect", {x:p[0]-GW/2, y:p[1]-GH/2, width:GW, height:GH, rx:5,
+      fill: isHigh(v)?cssv("--accent-soft"):cssv("--panel-2"),
+      stroke:col, "stroke-width":1.5}, g);
+    txt(g, p[0]-GW/2+8, p[1]-2, gt.op + " " + gt.id,
+      {"font-size":10.5, fill:cssv("--ink"), "font-weight":500});
+    txt(g, p[0]-GW/2+8, p[1]+10, LIB[gt.lib].rep,
+      {"font-size":9, fill:cssv("--accent")});
+    txt(g, p[0]+GW/2-8, p[1]+10, v.toFixed(2),
+      {"font-size":9.5, "text-anchor":"end", fill:cssv("--muted")});
+    if (gt.tag) txt(g, p[0], p[1]-GH/2-6, gt.tag,
+      {"font-size":9, "text-anchor":"middle", fill:cssv("--muted")});
+  });
+
+  /* ---- output node ---- */
+  {
+    const v = outLevel();
+    const on = isHigh(v);
+    const col = on ? cssv("--hot") : cssv("--low");
+    const g = el("g", {}, nodes);
+    el("path", {d:`M${outP[0]-6},${outP[1]-17} L${outP[0]+96},${outP[1]-17}
+       L${outP[0]+110},${outP[1]} L${outP[0]+96},${outP[1]+17} L${outP[0]-6},${outP[1]+17} Z`,
+      fill: on?cssv("--hot-soft"):cssv("--panel-2"), stroke:col, "stroke-width":1.5}, g);
+    txt(g, outP[0]+4, outP[1]-1, ch.outLabel.slice(0,18),
+      {"font-size":10, fill:cssv("--ink"), "font-weight":500});
+    txt(g, outP[0]+4, outP[1]+11, on ? "EXPRESSED" : "silent",
+      {"font-size":9, fill:col});
+  }
+  document.getElementById("netlisthint").innerHTML =
+    ch.spec + "<br />" + ch.gates.length + " gates · depth " + circuitDepth(ch);
+}
+function circuitDepth(ch){
+  const memo = {};
+  const d = id => {
+    if (ch.inputs.some(i=>i.id===id)) return 0;
+    if (memo[id] !== undefined) return memo[id];
+    memo[id] = 1; // guard cycles (latch)
+    const g = ch.gates.find(x=>x.id===id);
+    memo[id] = 1 + Math.max(...g.in.map(s => (s===id?0:d(s))));
+    return memo[id];
+  };
+  return d(ch.outGate);
+}
+
+/* ============================================================
+   SBOL CONSTRUCT MAP
+   ============================================================ */
+const PART_W = {prom:58, cds:0, term:16, link:20, ins:14}; // cds sized to label
+function partWidth(p, ctx){
+  if (p.t === "cds") return Math.max(74, ctx.measure(p.l) + 22);
+  if (p.t === "link") return 22;
+  return PART_W[p.t];
+}
+function drawConstruct(){
+  const ch = CHASSIS[current];
+  const host = document.getElementById("construct");
+  host.innerHTML = "";
+  const LAB_W = 112, ROW_H = 46, TOP = 14;
+  const ctx = MEASURE;
+
+  let maxW = 0;
+  const rows = ch.tus.map(tu => {
+    let w = 0;
+    tu.parts.forEach(p => { w += partWidth(p, ctx) + 4; });
+    maxW = Math.max(maxW, w);
+    return {tu, w};
+  });
+  const W = LAB_W + maxW + 92;
+  const H = TOP + rows.length*ROW_H + 10;
+  const svg = el("svg", {viewBox:`0 0 ${W} ${H}`, width:W, height:H, class:"wide"}, host);
+  svg.style.minWidth = Math.min(W, 1000) + "px";
+
+  rows.forEach((r, ri) => {
+    const tu = r.tu;
+    const y = TOP + ri*ROW_H + ROW_H/2;
+    const lvl = tuLevel(ch, tu);
+    const active = tu.driver === "const" ? true : isHigh(lvl);
+    const hot = tu.hot && active;
+    const stroke = hot ? cssv("--hot") : (active ? cssv("--accent") : cssv("--low"));
+    const fill   = hot ? cssv("--hot-soft") : (active ? cssv("--accent-soft") : cssv("--panel-2"));
+    const g = el("g", {opacity: active ? 1 : 0.55}, svg);
+
+    txt(g, 0, y+1, tu.label, {"font-size":10.5, fill: active?cssv("--ink"):cssv("--muted"),
+      "font-weight":500});
+    txt(g, 0, y+13, tu.driver==="const" ? "constitutive" : lvl.toFixed(2)+" RPU",
+      {"font-size":9, fill:cssv("--muted")});
+
+    // backbone
+    el("line", {x1:LAB_W, y1:y, x2:LAB_W + r.w + 6, y2:y,
+      stroke:cssv("--line"), "stroke-width":1.5}, g);
+
+    let x = LAB_W;
+    tu.parts.forEach(p => {
+      const w = partWidth(p, ctx);
+      drawGlyph(g, p, x, y, w, stroke, fill, active);
+      x += w + 4;
+    });
+    if (tu.gated){
+      txt(g, LAB_W + r.w + 14, y+3, "⟂ " + tu.gated,
+        {"font-size":9, fill:cssv("--muted")});
+    }
+  });
+}
+function tuLevel(ch, tu){
+  if (tu.driver === "const") return 99;
+  // driver may be "a+b" meaning tandem promoters: activity is the sum
+  return tu.driver.split("+").reduce((a,id) => a + (state[id.trim()] ?? 0), 0);
+}
+function drawGlyph(g, p, x, y, w, stroke, fill, active){
+  const lblFill = active ? cssv("--ink") : cssv("--muted");
+  if (p.t === "prom"){
+    // SBOL promoter: bent arrow, with operator boxes above
+    const h = 15;
+    el("path", {d:`M${x+3},${y} L${x+3},${y-h} L${x+w-6},${y-h}`, fill:"none",
+      stroke, "stroke-width":1.8, "stroke-linejoin":"round"}, g);
+    el("path", {d:`M${x+w-10},${y-h-4.5} L${x+w-2},${y-h} L${x+w-10},${y-h+4.5} Z`,
+      fill:stroke, stroke:"none"}, g);
+    const nOp = Math.min(p.op || 0, 6);
+    for (let i=0;i<nOp;i++){
+      el("rect", {x:x+5+i*7.5, y:y-h-9, width:5.5, height:5.5, rx:1,
+        fill:stroke, opacity:.72}, g);
+    }
+    txt(g, x+3, y+11, p.l, {"font-size":9.5, fill:lblFill});
+  } else if (p.t === "cds"){
+    const h = 19, tip = 11;
+    el("path", {d:`M${x},${y-h/2} L${x+w-tip},${y-h/2} L${x+w},${y}
+      L${x+w-tip},${y+h/2} L${x},${y+h/2} Z`,
+      fill, stroke, "stroke-width":1.5}, g);
+    txt(g, x+7, y+3.5, p.l, {"font-size":10, fill:lblFill, "font-weight":500});
+  } else if (p.t === "term"){
+    el("path", {d:`M${x+w/2},${y} L${x+w/2},${y-13} M${x+1},${y-13} L${x+w-1},${y-13}`,
+      fill:"none", stroke, "stroke-width":1.8, "stroke-linecap":"round"}, g);
+    txt(g, x+w/2, y+11, p.l, {"font-size":8.5, fill:cssv("--muted"), "text-anchor":"middle"});
+  } else if (p.t === "link"){
+    el("path", {d:`M${x+4},${y-7} L${x+16},${y} L${x+4},${y+7} Z`,
+      fill:stroke, opacity:.55, stroke:"none"}, g);
+    txt(g, x+10, y+15, p.l, {"font-size":8, fill:cssv("--muted"), "text-anchor":"middle"});
+  } else if (p.t === "ins"){
+    el("path", {d:`M${x+4},${y-11} L${x+4},${y+11} M${x+10},${y-11} L${x+10},${y+11}`,
+      fill:"none", stroke:cssv("--muted"), "stroke-width":1.6}, g);
+  }
+}
+function drawLegend(){
+  const host = document.getElementById("legend");
+  host.innerHTML = "";
+  const items = [
+    ["prom","Promoter (boxes = operator sites)"],
+    ["cds","Coding sequence"],
+    ["link","2A ribosome skip"],
+    ["term","PolyA terminator"],
+    ["ins","CTCF insulator"]
+  ];
+  items.forEach(([t,label]) => {
+    const d = document.createElement("div");
+    d.className = "li";
+    const w = t==="cds" ? 44 : (t==="prom" ? 40 : 20);
+    const svg = el("svg", {width:w, height:30, viewBox:`0 0 ${w} 30`});
+    drawGlyph(svg, {t, l:"", op:3}, 1, 19, w-2, cssv("--accent"), cssv("--accent-soft"), true);
+    d.appendChild(svg);
+    const s = document.createElement("span"); s.textContent = label;
+    d.appendChild(s);
+    host.appendChild(d);
+  });
+}
+
+/* ============================================================
+   TRANSFER FUNCTION SMALL MULTIPLES
+   ============================================================ */
+function drawTransfer(){
+  const ch = CHASSIS[current];
+  const host = document.getElementById("tfgrid");
+  host.innerHTML = "";
+  const XMIN = 0.01, XMAX = 24, YMAX = 11;
+  const W = 150, H = 76, mx = 4, my = 5;
+  const sx = v => mx + (Math.log10(Math.max(v,XMIN)/XMIN) / Math.log10(XMAX/XMIN)) * (W-2*mx);
+  const sy = v => (H-my) - (Math.min(v,YMAX)/YMAX) * (H-2*my);
+
+  ch.gates.forEach(gt => {
+    const p = LIB[gt.lib];
+    const card = document.createElement("div");
+    card.className = "tfcard";
+    const xNow = gateInput(ch, state, gt);
+    const yNow = state[gt.id] ?? 0;
+    card.innerHTML =
+      `<div class="tf-h"><span class="tf-n">${gt.id} · ${p.rep}</span></div>` +
+      `<div class="tf-p">K=${p.K} n=${p.n} · ${p.ymin}→${p.ymax} RPU</div>`;
+    const svg = el("svg", {viewBox:`0 0 ${W} ${H}`, width:"100%", height:H,
+      preserveAspectRatio:"none"});
+    svg.style.marginTop = "4px";
+    // threshold band
+    el("line", {x1:mx, y1:sy(THRESH), x2:W-mx, y2:sy(THRESH),
+      stroke:cssv("--line"), "stroke-width":1, "stroke-dasharray":"3 3"}, svg);
+    // curve
+    let d = "";
+    for (let i=0;i<=72;i++){
+      const xv = XMIN * Math.pow(XMAX/XMIN, i/72);
+      d += (i?" L":"M") + sx(xv).toFixed(1) + "," + sy(hill(xv,p)).toFixed(1);
+    }
+    el("path", {d, fill:"none", stroke:cssv("--accent"), "stroke-width":1.8,
+      "stroke-linejoin":"round"}, svg);
+    // operating point
+    const ox = sx(xNow), oy = sy(yNow);
+    el("line", {x1:ox, y1:H-my, x2:ox, y2:oy, stroke:cssv("--muted"),
+      "stroke-width":1, "stroke-dasharray":"2 2"}, svg);
+    el("circle", {cx:ox, cy:oy, r:4, fill: isHigh(yNow)?cssv("--accent"):cssv("--low"),
+      stroke:cssv("--panel"), "stroke-width":1.6}, svg);
+    card.appendChild(svg);
+    const r = document.createElement("div");
+    r.className = "tf-r";
+    r.textContent = `in ${xNow.toFixed(2)} → out ${yNow.toFixed(2)}`;
+    card.appendChild(r);
+    host.appendChild(card);
+  });
+}
+
+/* ============================================================
+   OUTPUT TILES + TRACE
+   ============================================================ */
+function drawOut(){
+  const ch = CHASSIS[current];
+  const v = outLevel();
+  const on = isHigh(v);
+  const pred = ch.eval(...ch.inputs.map(i => !!inputsOn[i.id]));
+  const outLib = LIB[ch.gates.find(g => g.id === ch.outGate).lib];
+  const foldOn = v / outLib.ymin;   // dynamic range used, over this gate's floor
+
+  document.getElementById("sevstripe").className = "sevstripe" + (on ? " hi":"");
+  document.getElementById("outgrid").innerHTML =
+   `<div class="outcell">
+      <div class="lab">Output state</div>
+      <div class="big"><span class="state-chip ${on?'hi':'lo'}"><span class="dot"></span>${on?"ARMED":"SAFE"}</span></div>
+      <div class="sub">${ch.outLabel} · ${on?"transcribing":"repressed"}${ch.latch ? (on?" · latched":" · latched off") : ""}</div>
+    </div>
+    <div class="outcell">
+      <div class="lab">Output promoter</div>
+      <div class="big num">${v.toFixed(2)} <small>RPU</small></div>
+      <div class="sub">${foldOn.toFixed(0)}× over gate floor · threshold ${THRESH.toFixed(1)}</div>
+    </div>
+    <div class="outcell">
+      <div class="lab">Boolean spec</div>
+      <div class="big mono" style="font-size:16px">${ch.logic}</div>
+      <div class="sub">solved: ${on?"1":"0"} · spec says ${pred?"1":"0"}${ch.latch?" (from reset)":""}${(!ch.latch && on!==pred)?" — mismatch":""}</div>
+    </div>
+    <div class="outcell">
+      <div class="lab">Chassis</div>
+      <div class="big" style="font-size:19px">${ch.name}</div>
+      <div class="sub">${ch.sub} · ${ch.indication}</div>
+    </div>`;
+}
+function drawTrace(){
+  const cv = document.getElementById("trace");
+  const dpr = Math.min(window.devicePixelRatio||1, 2);
+  const w = cv.clientWidth || 600, h = 84;
+  cv.width = w*dpr; cv.height = h*dpr;
+  const c = cv.getContext("2d");
+  c.setTransform(dpr,0,0,dpr,0,0);
+  c.clearRect(0,0,w,h);
+  const YMAX = 9, pad = 6;
+  const sy = v => (h-pad) - (Math.min(v,YMAX)/YMAX)*(h-2*pad);
+  const sx = i => pad + (i/(TRACE_N-1))*(w-2*pad);
+
+  // threshold line
+  c.strokeStyle = cssv("--line"); c.lineWidth = 1; c.setLineDash([3,3]);
+  c.beginPath(); c.moveTo(pad, sy(THRESH)); c.lineTo(w-pad, sy(THRESH)); c.stroke();
+  c.setLineDash([]);
+  if (traceBuf.length < 2) return;
+  // area
+  const acc = cssv("--accent");
+  c.beginPath();
+  c.moveTo(sx(0), sy(traceBuf[0]));
+  for (let i=1;i<traceBuf.length;i++) c.lineTo(sx(i), sy(traceBuf[i]));
+  c.lineTo(sx(traceBuf.length-1), h-pad); c.lineTo(sx(0), h-pad); c.closePath();
+  c.globalAlpha = .16; c.fillStyle = acc; c.fill(); c.globalAlpha = 1;
+  // line
+  c.beginPath();
+  c.moveTo(sx(0), sy(traceBuf[0]));
+  for (let i=1;i<traceBuf.length;i++) c.lineTo(sx(i), sy(traceBuf[i]));
+  c.strokeStyle = acc; c.lineWidth = 1.8; c.lineJoin = "round"; c.stroke();
+  // endpoint
+  const lx = sx(traceBuf.length-1), ly = sy(traceBuf[traceBuf.length-1]);
+  c.beginPath(); c.arc(lx, ly, 3.4, 0, Math.PI*2);
+  c.fillStyle = isHigh(traceBuf[traceBuf.length-1]) ? acc : cssv("--low"); c.fill();
+  // label
+  c.font = "500 10px 'IBM Plex Mono', monospace";
+  c.fillStyle = cssv("--muted"); c.textAlign = "right";
+  c.fillText(YMAX.toFixed(0)+" RPU", w-pad, pad+9);
+  c.fillText("thr "+THRESH.toFixed(1), w-pad, sy(THRESH)-3);
+}
+
+/* ============================================================
+   SENSOR RAIL / GATE TABLE / TRUTH TABLE / PAYLOAD
+   ============================================================ */
+function drawSensors(){
+  const ch = CHASSIS[current];
+  const host = document.getElementById("sensors");
+  host.innerHTML = "";
+  ch.inputs.forEach(i => {
+    const row = document.createElement("div");
+    row.className = "sensor";
+    const on = !!inputsOn[i.id];
+    row.innerHTML =
+      `<label class="sw" data-kind="${i.kind}">
+         <input type="checkbox" id="sw-${i.id}" ${on?"checked":""}
+                aria-label="${i.name}" /><span class="track"></span><span class="knob"></span>
+       </label>
+       <div>
+         <div class="s-name">${i.id} · ${i.name}
+           ${i.kind==="veto"?'<span class="pill veto">veto</span>':''}</div>
+         <div class="s-part">${i.part}</div>
+         <div class="s-note">${i.note}</div>
+       </div>
+       <div class="s-rpu" id="rpu-${i.id}">${(state[i.id]??0).toFixed(2)}</div>`;
+    host.appendChild(row);
+    row.querySelector("input").addEventListener("change", e => {
+      inputsOn[i.id] = e.target.checked;
+      refreshStatic();
+    });
+  });
+  const btns = document.createElement("div");
+  btns.className = "rowbtns";
+  btns.innerHTML =
+    `<button class="act primary" id="btn-arm">Drive to ARMED</button>
+     <button class="act" id="btn-clear">All inputs off</button>
+     <button class="act" id="btn-reset">Reset circuit</button>`;
+  host.appendChild(btns);
+  btns.querySelector("#btn-arm").addEventListener("click", () => {
+    // first input combination the spec evaluates true
+    const n = ch.inputs.length;
+    for (let m=0;m<(1<<n);m++){
+      const bits = ch.inputs.map((_,k)=> !!(m & (1<<(n-1-k))));
+      if (ch.eval(...bits)){
+        ch.inputs.forEach((inp,k)=> inputsOn[inp.id]=bits[k]);
+        state = solveFromReset(ch, inputsOn, 600);
+        break;
+      }
+    }
+    drawSensors(); refreshStatic();
+  });
+  btns.querySelector("#btn-clear").addEventListener("click", () => {
+    ch.inputs.forEach(i => inputsOn[i.id] = false);
+    drawSensors(); refreshStatic();
+  });
+  btns.querySelector("#btn-reset").addEventListener("click", () => {
+    state = freshState(ch, inputsOn);
+    traceBuf = []; refreshStatic();
+  });
+}
+function drawGateTable(){
+  const ch = CHASSIS[current];
+  const tb = document.querySelector("#gatetable tbody");
+  tb.innerHTML = "";
+  ch.gates.forEach(g => {
+    const p = LIB[g.lib];
+    const v = state[g.id] ?? 0;
+    const tr = document.createElement("tr");
+    if (isHigh(v)) tr.className = "cur";
+    tr.innerHTML =
+      `<td><span class="gname">${g.id}</span> <span style="color:var(--muted)">${g.op}</span></td>
+       <td class="n">${p.rep}</td>
+       <td class="n">${p.K}</td>
+       <td class="n">${p.n}</td>
+       <td class="n">${v.toFixed(2)}</td>`;
+    tb.appendChild(tr);
+  });
+}
+function drawTruth(){
+  const ch = CHASSIS[current];
+  const head = document.querySelector("#truthtable thead");
+  const body = document.querySelector("#truthtable tbody");
+  const ins = ch.inputs;
+  head.innerHTML = "<tr>" + ins.map(i=>`<th class="tt-io">${i.id}</th>`).join("") +
+    `<th class="tt-io">OUT</th><th>Output RPU</th><th>Margin</th><th>Condition</th></tr>`;
+  body.innerHTML = "";
+  const n = ins.length;
+  const rows = [];
+  for (let m=0;m<(1<<n);m++){
+    const bits = ins.map((_,k)=> !!(m & (1<<(n-1-k))));
+    const on = {}; ins.forEach((i,k)=> on[i.id]=bits[k]);
+    const s = solveFromReset(ch, on, 600);
+    const v = s[ch.outGate];
+    rows.push({bits, v, on:isHigh(v)});
+  }
+  const curBits = ins.map(i => !!inputsOn[i.id]);
+  rows.forEach(r => {
+    const tr = document.createElement("tr");
+    const isCur = r.bits.every((b,k)=> b===curBits[k]);
+    if (isCur) tr.className = "cur";
+    const cond = r.bits.map((b,k)=> b ? ins[k].name : null).filter(Boolean).join(" + ") || "resting";
+    const margin = r.on ? (r.v/THRESH) : (THRESH/r.v);
+    tr.innerHTML =
+      r.bits.map((b,k)=>`<td class="tt-io"><span class="bit ${b?(ins[k].kind==="veto"?"vone":"one"):"zero"}">${b?1:0}</span></td>`).join("") +
+      `<td class="tt-io"><span class="bit ${r.on?"one":"zero"}">${r.on?1:0}</span></td>` +
+      `<td class="n">${r.v.toFixed(2)}</td>` +
+      `<td class="n" style="color:var(--muted)">${margin.toFixed(0)}×</td>` +
+      `<td style="color:var(--ink-2);white-space:normal">${cond}</td>`;
+    body.appendChild(tr);
+  });
+  document.getElementById("tthint").innerHTML = ch.latch
+    ? "state reached <b>from reset</b> · output holds once set"
+    : "solved through the gate library, not assumed";
+}
+function drawPayload(){
+  const ch = CHASSIS[current];
+  const host = document.getElementById("payload");
+  const on = isHigh(outLevel());
+  host.innerHTML = "";
+  ch.payload.forEach((p, idx) => {
+    const constitutive = /Constitutive/.test(p.d);
+    const live = constitutive || on;
+    const d = document.createElement("div");
+    d.className = "pcard" + (live ? "" : " off");
+    d.innerHTML = `<div class="pc-t">${p.t}</div><div class="pc-m">${p.m}</div>
+                   <div class="pc-d">${p.d}</div>`;
+    host.appendChild(d);
+  });
+}
+function drawChassisBar(){
+  const bar = document.querySelector(".chassis-bar");
+  bar.innerHTML = "";
+  Object.keys(CHASSIS).forEach(k => {
+    const ch = CHASSIS[k];
+    const b = document.createElement("button");
+    b.className = "chassis-tab";
+    b.setAttribute("role","tab");
+    b.setAttribute("aria-selected", k===current ? "true":"false");
+    b.innerHTML = `<span class="ct-name">${ch.name}</span>
+      <span class="ct-sub">${ch.sub}</span>
+      <span class="ct-logic">${ch.logic}</span>`;
+    b.addEventListener("click", () => selectChassis(k));
+    bar.appendChild(b);
+  });
+}
+
+/* ============================================================
+   DRIVE
+   ============================================================ */
+function refreshStatic(){
+  refreshPalette();
+  drawOut(); drawNetlist(); drawConstruct(); drawTransfer();
+  drawGateTable(); drawTruth(); drawPayload(); drawLegend();
+  const ch = CHASSIS[current];
+  ch.inputs.forEach(i => {
+    const n = document.getElementById("rpu-"+i.id);
+    if (n) n.textContent = (state[i.id]??0).toFixed(2);
+  });
+  document.getElementById("chassisnotes").innerHTML = ch.notes;
+}
+function selectChassis(k){
+  current = k;
+  const ch = CHASSIS[k];
+  inputsOn = {};
+  // open in a working state: the first combination that arms the circuit
+  const n = ch.inputs.length;
+  for (let m=0;m<(1<<n);m++){
+    const bits = ch.inputs.map((_,i)=> !!(m & (1<<(n-1-i))));
+    if (ch.eval(...bits)){ ch.inputs.forEach((inp,i)=> inputsOn[inp.id]=bits[i]); break; }
+  }
+  // Seed the trace with the real settling transient from reset, so the panel opens
+  // showing how this circuit actually turns on rather than a flat line.
+  state = freshState(ch, inputsOn);
+  traceBuf = [];
+  for (let i=0;i<TRACE_N;i++){ step(ch, state, inputsOn); traceBuf.push(state[ch.outGate]); }
+  drawChassisBar(); drawSensors(); refreshStatic();
+}
+
+let lastT = 0;
+function loop(t){
+  if (t - lastT > 66){
+    lastT = t;
+    refreshPalette();
+    const ch = CHASSIS[current];
+    step(ch, state, inputsOn);
+    traceBuf.push(state[ch.outGate]);
+    while (traceBuf.length > TRACE_N) traceBuf.shift();
+    drawTrace();
+    // light-touch live updates (full redraw only on interaction)
+    drawOut(); drawNetlist(); drawGateTable(); drawTransfer();
+    ch.inputs.forEach(i => {
+      const nEl = document.getElementById("rpu-"+i.id);
+      if (nEl) nEl.textContent = (state[i.id]??0).toFixed(2);
+    });
+    drawConstruct(); drawPayload();
+  }
+  requestAnimationFrame(loop);
+}
+
+refreshPalette();
+selectChassis("T");
+drawTrace();
+requestAnimationFrame(loop);
+window.addEventListener("resize", drawTrace);
+</script>
+</body>
+</html>
